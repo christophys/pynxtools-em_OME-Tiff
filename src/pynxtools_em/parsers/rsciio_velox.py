@@ -24,12 +24,12 @@ from rsciio import emd
 
 from pynxtools_em.concepts.mapping_functors_pint import add_specific_metadata_pint
 from pynxtools_em.configurations.rsciio_velox_cfg import (
-    VELOX_OPERATING_MODE,
     VELOX_DYNAMIC_EBEAM_NX,
     VELOX_DYNAMIC_OPTICS_NX,
     VELOX_DYNAMIC_SCAN_NX,
     VELOX_DYNAMIC_STAGE_NX,
     VELOX_DYNAMIC_VARIOUS_NX,
+    VELOX_OPERATING_MODE,
     VELOX_STATIC_EBEAM_NX,
     VELOX_STATIC_ENTRY_NX,
     VELOX_STATIC_FABRICATION_NX,
