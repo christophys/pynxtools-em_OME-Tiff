@@ -24,6 +24,7 @@ from rsciio import emd
 
 from pynxtools_em.concepts.mapping_functors_pint import add_specific_metadata_pint
 from pynxtools_em.configurations.rsciio_velox_cfg import (
+    VELOX_OPERATING_MODE,
     VELOX_DYNAMIC_EBEAM_NX,
     VELOX_DYNAMIC_OPTICS_NX,
     VELOX_DYNAMIC_SCAN_NX,
@@ -264,6 +265,39 @@ class RsciioVeloxParser:
         add_specific_metadata_pint(
             VELOX_DYNAMIC_EBEAM_NX, original_metadata, identifier, template
         )
+        # operating mode in words instead of the vendor code ("1, BrightField")
+        mode = VELOX_OPERATING_MODE.get(
+            str(original_metadata.get("Optics/OperatingMode", "")).strip(), ""
+        )
+        if mode:
+            sub = str(
+                original_metadata.get(f"Optics/{mode.capitalize()}OperatingSubMode", "")
+                or ""
+            ).strip()
+            template[f"{trg}/operation_mode"] = f"{mode} {sub}".strip()
+        # the active detector with its exposure time
+        detector = str(original_metadata.get("BinaryResult/Detector", "") or "").strip()
+        if detector:
+            dtrg = (
+                f"/ENTRY[entry{identifier[0]}]/measurement/eventID[event{identifier[1]}]"
+                f"/instrument/detectorID[detector1]"
+            )
+            template[f"{dtrg}/local_name"] = detector
+            dpre = f"Detectors/Detector-{original_metadata.get('BinaryResult/DetectorIndex', '')}"
+            if f"{dpre}/DetectorType" in original_metadata:
+                template[f"{dtrg}/type"] = str(
+                    original_metadata[f"{dpre}/DetectorType"]
+                )
+            if f"{dpre}/ExposureTime" in original_metadata:
+                template[f"{dtrg}/count_time"] = float(
+                    original_metadata[f"{dpre}/ExposureTime"]
+                )
+                template[f"{dtrg}/count_time/@units"] = "s"
+            template[f"{dtrg}/operation_mode"] = str(
+                original_metadata.get(f"{dpre}/ExposureMode", "")
+                or original_metadata.get("BinaryResult/AcquisitionUnit", "")
+                or "unknown"
+            )
         return template
 
     def annotate_information_source(
@@ -363,9 +397,12 @@ class RsciioVeloxParser:
             # TODO arrays axis_names and dimensional_calibrations are aligned in order
             # TODO but that order is reversed wrt to AXISNAME_indices !
             for idx, axis_name in enumerate(axis_names):
+                # axes[idx] (rosettasciio) is dimension idx of the data array and is written
+                # as axis_names[idx] below, so its NXdata index is idx (checked with a
+                # rectangular image: axis_j = rows = dimension 0)
                 template[f"{trg}/@AXISNAME_indices[{axis_name}_indices]"] = np.uint32(
-                    len(axis_names) - 1 - idx
-                )  # TODO::check with dissimilarly sized data array if this is idx !
+                    idx
+                )
             template[f"{trg}/@axes"] = axis_names
 
             for idx, axis in enumerate(axes):
@@ -378,7 +415,7 @@ class RsciioVeloxParser:
                     numpy_array = np.asarray(
                         offset
                         + np.linspace(0, count - 1, num=count, endpoint=True) * step,
-                        np.float32,
+                        np.float64,
                     )
                     template[f"{trg}/AXISNAME[{axis_name}]"] = {
                         "compress": numpy_array,
@@ -399,7 +436,7 @@ class RsciioVeloxParser:
                     numpy_array = np.asarray(
                         offset
                         + np.linspace(0, count - 1, num=count, endpoint=True) * step,
-                        dtype=np.float32,
+                        dtype=np.float64,
                     )
                     template[f"{trg}/AXISNAME[{axis_name}]"] = {
                         "compress": numpy_array,

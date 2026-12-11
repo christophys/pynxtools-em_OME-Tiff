@@ -69,7 +69,7 @@ VELOX_STATIC_FABRICATION_NX: dict[str, Any] = {
 VELOX_DYNAMIC_SCAN_NX: dict[str, Any] = {
     "prefix_trg": "/ENTRY[entry*]/measurement/eventID[event*]/instrument/ebeam_column/scan_controller",
     "prefix_src": "",
-    "map_to_f8": [("dwell_time", ureg.second, "Scan/DwellTime", ureg.microsecond)],
+    "map_to_f8": [("dwell_time", ureg.second, "Scan/DwellTime", ureg.second)],
 }
 
 
@@ -78,19 +78,22 @@ VELOX_DYNAMIC_OPTICS_NX: dict[str, Any] = {
     "prefix_src": "",
     "map_to_f8": [
         ("magnification", ureg.nx_dimensionless, "Optics/NominalMagnification"),
-        ("camera_length", ureg.meter, "Optics/CameraLength", ureg.millimeter),
-        ("defocus", ureg.meter, "Optics/Defocus", ureg.nanometer),
+        ("camera_length", ureg.meter, "Optics/CameraLength", ureg.meter),
+        ("defocus", ureg.meter, "Optics/Defocus", ureg.meter),
         (
             "semi_convergence_angle",
             ureg.radian,
             "Optics/BeamConvergence",
-            ureg.milliradian,
+            ureg.radian,
         ),
-        ("rotation", ureg.degree, "Optics/ScanRotation", ureg.degree),
+        ("rotation", ureg.radian, "Optics/ScanRotation", ureg.radian),
         ("dose_rate", ureg.dose_rate, "Optics/DoseRate", ureg.dose_rate),
     ],
 }
 # assume BeamConvergence is the semi_convergence_angle, needs clarification from vendors and colleagues
+# (its value is in rad, like all Velox angles)
+
+VELOX_OPERATING_MODE = {"1": "TEM", "2": "STEM"}
 
 
 VELOX_DYNAMIC_STAGE_NX: dict[str, Any] = {
@@ -98,21 +101,22 @@ VELOX_DYNAMIC_STAGE_NX: dict[str, Any] = {
     "prefix_src": "",
     "map_to_str": [("design", "Stage/HolderType")],
     "map_to_f8": [
-        ("tilt1", ureg.radian, "Stage/AlphaTilt", ureg.degree),
-        ("tilt2", ureg.radian, "Stage/BetaTilt", ureg.degree),
+        ("tilt1", ureg.radian, "Stage/AlphaTilt", ureg.radian),
+        ("tilt2", ureg.radian, "Stage/BetaTilt", ureg.radian),
         (
             "position",
             ureg.meter,
             ["Stage/Position/x", "Stage/Position/y", "Stage/Position/z"],
-            ureg.micrometer,
+            ureg.meter,
         ),
     ],
 }
-# we do not know whether the angle is radiant or degree, in all examples
-# the instance values are very small so can be both :( needs clarification
-# we also cannot document this into the NeXus file like @units = "check this"
-# because then the dataconverter (rightly so complains) that the string "check this"
-# is not a proper unit for an instance of NX_VOLTAGE
+# Velox stores SI values: lengths in m (Defocus, CameraLength, Stage/Position), angles in rad
+# (BeamConvergence, ScanRotation, Stage/AlphaTilt, BetaTilt), times in s (DwellTime, ExposureTime);
+# rosettasciio's Velox reader converts accordingly (np.degrees of the tilts, camera length * 1e3 for mm).
+# Checked against a Thermo Fisher Ceta image (validation report by E. Rotunno, 2026): with the previous
+# source units the values were too small by 1e9 (defocus), 1e3 (camera length, convergence),
+# 1e6 (stage position) and 57.3 (tilt).
 
 
 VELOX_DYNAMIC_VARIOUS_NX: dict[str, Any] = {
